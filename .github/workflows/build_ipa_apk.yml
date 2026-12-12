@@ -23,7 +23,7 @@ jobs:
 
       - name: Build iOS Release (no codesign - for Sideloadly / AltStore / TrollStore)
         run: |
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign -t main.dart
           mkdir -p build/ios/ipa_payload/Payload
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa_payload/Payload/Runner.app
           cd build/ios/ipa_payload
@@ -56,7 +56,7 @@ jobs:
       - name: Build Android Release APK
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release -t main.dart
           cp build/app/outputs/flutter-apk/app-release.apk GarenaCardChecker_v2.4.apk
 
       - name: Upload GarenaCardChecker_v2.4.apk
