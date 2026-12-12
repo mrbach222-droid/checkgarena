@@ -13,24 +13,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Flutter
+            - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Generate iOS and Android project
-        run: flutter create --platforms=ios,android --project-name garena_card_checker .
+      - name: Generate Android project
+        run: flutter create --platforms=android --project-name garena_card_checker .
 
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build iOS Release (no codesign - for Sideloadly / AltStore / TrollStore)
+      - name: Build Android Release APK
         run: |
-          flutter build ios --release --no-codesign -t main.dart
-          mkdir -p build/ios/ipa_payload/Payload
-          cp -R build/ios/iphoneos/Runner.app build/ios/ipa_payload/Payload/Runner.app
-          cd build/ios/ipa_payload
-          zip -qry ../../../GarenaCardChecker_v2.4.ipa Payload
+          flutter pub get
+          flutter build apk --release -t main.dart
+          cp build/app/outputs/flutter-apk/app-release.apk GarenaCardChecker_v2.4.apk
 
       - name: Upload GarenaCardChecker_v2.4.ipa
         uses: actions/upload-artifact@v4
