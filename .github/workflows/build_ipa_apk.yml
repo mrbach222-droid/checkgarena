@@ -18,6 +18,9 @@ jobs:
         with:
           channel: stable
 
+            - name: Generate iOS and Android project
+        run: flutter create --platforms=ios,android --project-name garena_card_checker .
+
       - name: Install dependencies
         run: flutter pub get
 
