@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main, master ]
 
+permissions:
+  contents: write
+
 jobs:
   build-ios-ipa:
     name: Build iOS (.ipa) on macOS
@@ -13,19 +16,27 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-            - name: Setup Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Generate Android project
-        run: flutter create --platforms=android --project-name garena_card_checker .
-
-      - name: Build Android Release APK
+      - name: Prepare source & Build iOS (.ipa)
         run: |
+          SRC_DIR="$PWD"
+          if [ ! -f "$SRC_DIR/lib/main.dart" ] && [ -f "$SRC_DIR/GarenaCardChecker_Mobile_iOS_Android_Source.zip" ]; then
+            mkdir -p "$RUNNER_TEMP/clean_app"
+            unzip -oq "$SRC_DIR/GarenaCardChecker_Mobile_iOS_Android_Source.zip" -d "$RUNNER_TEMP/clean_app"
+            SRC_DIR="$RUNNER_TEMP/clean_app"
+          fi
+          cd "$SRC_DIR"
           flutter pub get
-          flutter build apk --release -t main.dart
-          cp build/app/outputs/flutter-apk/app-release.apk GarenaCardChecker_v2.4.apk
+          flutter build ios --release --no-codesign
+          mkdir -p build/ios/ipa_payload/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa_payload/Payload/Runner.app
+          cd build/ios/ipa_payload
+          zip -qry "$GITHUB_WORKSPACE/GarenaCardChecker_v2.4.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/GarenaCardChecker_v2.4.ipa"
 
       - name: Upload GarenaCardChecker_v2.4.ipa
         uses: actions/upload-artifact@v4
@@ -40,25 +51,63 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Build Android Release APK
+      - name: Prepare source & Build Android (.apk)
         run: |
+          SRC_DIR="$PWD"
+          if [ ! -f "$SRC_DIR/lib/main.dart" ] && [ -f "$SRC_DIR/GarenaCardChecker_Mobile_iOS_Android_Source.zip" ]; then
+            mkdir -p "$RUNNER_TEMP/clean_app"
+            unzip -oq "$SRC_DIR/GarenaCardChecker_Mobile_iOS_Android_Source.zip" -d "$RUNNER_TEMP/clean_app"
+            SRC_DIR="$RUNNER_TEMP/clean_app"
+          fi
+          cd "$SRC_DIR"
           flutter pub get
-          flutter build apk --release -t main.dart
-          cp build/app/outputs/flutter-apk/app-release.apk GarenaCardChecker_v2.4.apk
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/GarenaCardChecker_v2.4.apk"
+          ls -lh "$GITHUB_WORKSPACE/GarenaCardChecker_v2.4.apk"
 
       - name: Upload GarenaCardChecker_v2.4.apk
         uses: actions/upload-artifact@v4
         with:
           name: GarenaCardChecker-Android-APK
           path: GarenaCardChecker_v2.4.apk
+
+  publish-release:
+    name: Publish IPA & APK to Releases
+    needs: [build-ios-ipa, build-android-apk]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: GarenaCardChecker-iOS-IPA
+          path: release_files
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: GarenaCardChecker-Android-APK
+          path: release_files
+
+      - name: Publish GitHub Release v2.4
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view v2.4 -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload v2.4 release_files/GarenaCardChecker_v2.4.ipa release_files/GarenaCardChecker_v2.4.apk -R "${{ github.repository }}" --clobber
+          else
+            gh release create v2.4 release_files/GarenaCardChecker_v2.4.ipa release_files/GarenaCardChecker_v2.4.apk \
+              -R "${{ github.repository }}" \
+              --title "Garena Card Checker Mobile v2.4 (.IPA & .APK)" \
+              --notes "Tải trực tiếp file cài đặt bên dưới:\n- Android: GarenaCardChecker_v2.4.apk\n- iOS (Sideloadly / AltStore / TrollStore): GarenaCardChecker_v2.4.ipa"
+          fi
